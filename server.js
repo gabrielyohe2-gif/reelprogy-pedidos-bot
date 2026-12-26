@@ -286,7 +286,8 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  if (req.method === 'GET' && url.pathname === '/demo') {
+  if (req.method === 'GET' && url.pathname === '/demo') { try{ const html=fs.readFileSync(path.join(__dirname,'demo.html')); res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); res.end(html);}catch(e){res.writeHead(500);res.end('demo no encontrada')} return; }
+  if (false && req.method === 'GET' && url.pathname === '/demo-old') {
     res.writeHead(200, {'Content-Type':'text/html; charset=utf-8'});
     res.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bar Berango — Pedidos</title>
 <style>body{margin:0;font-family:system-ui;background:#111;color:#fff}header{background:linear-gradient(160deg,#ff7a00,#1a0d00);padding:28px 16px;text-align:center}h1{margin:0;font-size:34px}.pill{display:inline-block;background:#fff2;color:#fff;padding:6px 10px;border-radius:99px;margin:4px}main{max-width:640px;margin:auto;padding:16px}h2{color:#ffb25e}.dish{display:flex;justify-content:space-between;align-items:center;background:#1e1e1e;border-radius:14px;padding:12px;margin:8px 0}button{background:#ff7a00;color:#fff;border:0;border-radius:99px;padding:10px 16px;font-weight:700}.qty button{width:36px;height:36px;padding:0}#bar{position:sticky;bottom:0;background:#000;padding:14px;text-align:center}#pay{background:#25d366;width:100%;font-size:18px;padding:16px}input{width:100%;padding:12px;border-radius:10px;border:0;margin:6px 0;box-sizing:border-box}</style></head>
