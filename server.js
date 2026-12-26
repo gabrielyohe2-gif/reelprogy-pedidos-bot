@@ -285,6 +285,34 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
+
+  if (req.method === 'GET' && url.pathname === '/demo') {
+    res.writeHead(200, {'Content-Type':'text/html; charset=utf-8'});
+    res.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bar Berango — Pedidos</title>
+<style>body{margin:0;font-family:system-ui;background:#111;color:#fff}header{background:linear-gradient(160deg,#ff7a00,#1a0d00);padding:28px 16px;text-align:center}h1{margin:0;font-size:34px}.pill{display:inline-block;background:#fff2;color:#fff;padding:6px 10px;border-radius:99px;margin:4px}main{max-width:640px;margin:auto;padding:16px}h2{color:#ffb25e}.dish{display:flex;justify-content:space-between;align-items:center;background:#1e1e1e;border-radius:14px;padding:12px;margin:8px 0}button{background:#ff7a00;color:#fff;border:0;border-radius:99px;padding:10px 16px;font-weight:700}.qty button{width:36px;height:36px;padding:0}#bar{position:sticky;bottom:0;background:#000;padding:14px;text-align:center}#pay{background:#25d366;width:100%;font-size:18px;padding:16px}input{width:100%;padding:12px;border-radius:10px;border:0;margin:6px 0;box-sizing:border-box}</style></head>
+<body><header><h1>Bar Berango</h1><p>Comida colombiana · Barakaldo</p><span class="pill">Bizum</span><span class="pill">Tarjeta · pasarela oficial</span><span class="pill">Listo en unos 25 min</span></header>
+<main id="menu"></main><main><input id="nombre" placeholder="Tu nombre"><input id="telefono" placeholder="Tu WhatsApp"></main>
+<div id="bar"><div id="total">Total: 0 €</div><button id="pay" onclick="pedir()">Confirmar y pagar</button><div id="msg"></div></div>
+<script>
+let MENU=[],cart={};
+fetch('/api/menu').then(r=>r.json()).then(m=>{MENU=m;let secs=[...new Set(m.map(d=>d.sec))];document.getElementById('menu').innerHTML=secs.map(sec=>'<h2>'+sec+'</h2>'+m.filter(d=>d.sec==sec).map(d=>'<div class="dish"><div><b>'+d.name+'</b><br>'+d.price+' € · 25 min</div><div class="qty"><button onclick="add(\''+d.id+'\',-1)">−</button> <span id="q-'+d.id+'">0</span> <button onclick="add(\''+d.id+'\',1)">+</button></div></div>').join('')).join('')});
+function add(id,n){cart[id]=Math.max(0,(cart[id]||0)+n);document.getElementById('q-'+id).textContent=cart[id];let t=MENU.reduce((a,d)=>a+d.price*(cart[d.id]||0),0);document.getElementById('total').textContent='Total: '+t+' €'}
+async function pedir(){let items=Object.entries(cart).filter(([k,v])=>v>0).map(([id,qty])=>({id,qty}));if(!items.length)return alert('Elige un plato');let r=await fetch('/api/pedido',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items,nombre:document.getElementById('nombre').value,telefono:document.getElementById('telefono').value})});let j=await r.json();document.getElementById('msg').innerHTML='<p>Pedido <b>'+j.code+'</b> · '+j.total+' €<br>Si no pagas, no se cocina.</p><a href="'+j.payUrl+'"><button style="background:#25d366;width:100%;padding:16px">Pagar con tarjeta o Bizum</button></a><p>O Bizum al 610 455 347, concepto '+j.code+'</p>'}
+</script></body></html>`);
+    return;
+  }
+  if (req.method === 'GET' && url.pathname === '/api/menu') { res.writeHead(200,{'Content-Type':'application/json'}); res.end(JSON.stringify(MENU)); return; }
+  if (req.method === 'POST' && url.pathname === '/api/pedido') {
+    let data=''; req.on('data',c=>data+=c); req.on('end',async()=>{
+      try{ const b=JSON.parse(data); const items=(b.items||[]).map(i=>{const d=MENU.find(x=>x.id===i.id); return d?{...d,qty:Math.max(1,parseInt(i.qty)||1)}:null}).filter(Boolean);
+      if(!items.length){res.writeHead(400);return res.end('{}')}
+      const total=items.reduce((a,d)=>a+d.price*d.qty,0); const code='BB-'+Math.floor(1000+Math.random()*9000);
+      orders.set(code,{code,items,total,estado:'PENDIENTE_DE_PAGO',enCocina:false,nombre:b.nombre||'',telefono:b.telefono||'',origen:'web'});
+      await text(OWNER,`🛎️ Pedido web ${code} — PENDIENTE DE PAGO, NO PREPARAR\n${items.map(d=>`${d.qty}× ${d.name}`).join('\n')}\nTotal: ${total} €\nCliente: ${b.nombre||''} ${b.telefono||''}`);
+      res.writeHead(200,{'Content-Type':'application/json'}); res.end(JSON.stringify({code,total,payUrl:PUBLIC_URL+'/pagar/'+code}));
+      }catch(e){res.writeHead(500);res.end('{}')}
+    }); return;
+  }
   res.writeHead(404); res.end();
 });
 server.listen(PORT, () => {
