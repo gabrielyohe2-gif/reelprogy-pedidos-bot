@@ -286,6 +286,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (req.method === 'GET' && url.pathname === '/kim') { try{ const html=fs.readFileSync(path.join(__dirname,'kim.html')); res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); res.end(html);}catch(e){res.writeHead(500);res.end('no')} return; }
   if (req.method === 'GET' && url.pathname === '/demo') { try{ const html=fs.readFileSync(path.join(__dirname,'demo.html')); res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); res.end(html);}catch(e){res.writeHead(500);res.end('demo no encontrada')} return; }
   if (false && req.method === 'GET' && url.pathname === '/demo-old') {
     res.writeHead(200, {'Content-Type':'text/html; charset=utf-8'});
