@@ -278,14 +278,8 @@
   </header>
 
   <main id="chat">
-    <div class="bubble in">
-      ¡Hola! 👋 Soy el <b>Bar Berango</b>. Desliza para ver la carta plato a plato, elige los tuyos y confirma tu pedido.
-      <span class="time" data-time></span>
-    </div>
-    <div class="bubble in">
-      Se paga <span class="hl">primero por Bizum</span>: cuando revisemos tu pago y lo confirmemos, tu pedido sale a cocina. Sin pago confirmado, no se prepara.
-      <span class="time" data-time></span>
-    </div>
+    
+    
 
     <nav id="sections" aria-label="Secciones de la carta"></nav>
 
@@ -375,9 +369,9 @@
       </div>
     </div>
     <div class="warn">⚠️ Escribe el código tal cual en el concepto del Bizum. Sin ese código no podemos identificar tu pago.</div>
-    <button class="big-btn green" id="paidBtn" type="button">✅ Ya hice el Bizum</button>
+    <button class="big-btn green" id="paidBtn" type="button" style="display:none">✅ Ya hice el Bizum</button>
     <button class="big-btn orange" id="cardBtn" type="button">💳 Pagar con tarjeta o Bizum</button>
-    <button class="big-btn wa" id="waSendBtn" type="button">Enviar también el pedido por WhatsApp</button>
+    <button class="big-btn wa" id="waSendBtn" type="button" style="display:none">Enviar también el pedido por WhatsApp</button>
     <button class="big-btn ghost" data-close type="button">Cerrar</button>
   </div>
 </div>
