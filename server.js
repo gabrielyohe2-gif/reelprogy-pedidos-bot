@@ -1,6 +1,7 @@
 // Bot oficial WhatsApp (Cloud API de Meta) — Bar Berango
 // Sin dependencias: solo Node.js built-ins. Node >= 18 (fetch global).
 const http = require('http');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { MENU, SECTIONS, PREP_MINS } = require('./menu');
@@ -20,6 +21,46 @@ const VERIFY = process.env.VERIFY_TOKEN || 'reelprogy-pedidos-2026';
 const OWNER = (process.env.OWNER_NUMBER || '34610455347').replace(/\D/g, '');
 const BIZUM = process.env.BIZUM_NUMBER || '610455347';
 const GRAPH = `https://graph.facebook.com/v21.0/${PHONE_ID}/messages`;
+// TPV virtual del banco (Redsys): tarjeta + Bizum, dinero directo a la cuenta del bar.
+// Se activa poniendo en el entorno las claves que entrega el banco. Sin claves, Bizum manual.
+const REDSYS_CODE = process.env.REDSYS_MERCHANT_CODE || '';
+const REDSYS_TERM = process.env.REDSYS_TERMINAL || '1';
+const REDSYS_KEY = process.env.REDSYS_SECRET_KEY || '';
+const REDSYS_URL = process.env.REDSYS_ENV === 'prod'
+  ? 'https://sis.redsys.es/sis/realizarPago'
+  : 'https://sis-t.redsys.es:25443/sis/realizarPago';
+const PUBLIC_URL = (process.env.PUBLIC_URL || 'https://reelprogy-pedidos-bot.onrender.com').replace(/\/$/, '');
+const tpvActivo = () => Boolean(REDSYS_CODE && REDSYS_KEY);
+
+function redsysFirma(order, paramsB64) {
+  // Clave por pedido: 3DES con la clave secreta del comercio (algoritmo oficial Redsys)
+  const key = Buffer.from(REDSYS_KEY, 'base64');
+  const iv = Buffer.alloc(8, 0);
+  const cipher = crypto.createCipheriv('des-ede3-cbc', key, iv);
+  cipher.setAutoPadding(false);
+  const orderBuf = Buffer.alloc(16, 0); orderBuf.write(order, 'utf8');
+  const derived = Buffer.concat([cipher.update(orderBuf), cipher.final()]).slice(0, 24);
+  return crypto.createHmac('sha256', derived).update(paramsB64).digest('base64');
+}
+function redsysParams(order) {
+  const params = {
+    DS_MERCHANT_AMOUNT: String(Math.round(order.total * 100)),
+    DS_MERCHANT_ORDER: order.code.replace('-', '') + String(Date.now()).slice(-4),
+    DS_MERCHANT_MERCHANTCODE: REDSYS_CODE,
+    DS_MERCHANT_CURRENCY: '978',
+    DS_MERCHANT_TRANSACTIONTYPE: '0',
+    DS_MERCHANT_TERMINAL: REDSYS_TERM,
+    DS_MERCHANT_MERCHANTURL: PUBLIC_URL + '/redsys/notificacion',
+    DS_MERCHANT_URLOK: PUBLIC_URL + '/pago-ok?pedido=' + order.code,
+    DS_MERCHANT_URLKO: PUBLIC_URL + '/pago-ko?pedido=' + order.code,
+    DS_MERCHANT_MERCHANTNAME: 'Bar Berango',
+    DS_MERCHANT_PRODUCTDESCRIPTION: 'Pedido ' + order.code,
+    DS_MERCHANT_PAYMETHODS: 'C,z', // C = tarjeta, z = Bizum
+  };
+  order.redsysOrder = params.DS_MERCHANT_ORDER;
+  const b64 = Buffer.from(JSON.stringify(params)).toString('base64');
+  return { b64, firma: redsysFirma(params.DS_MERCHANT_ORDER, b64) };
+}
 
 const sessions = new Map(); // waId -> {mode, cart:Map, step, name}
 const orders = new Map();   // code -> {code, waId, name, mode, items, total, mins, status}
@@ -84,6 +125,13 @@ async function confirmOrder(to, s) {
   const order = { code, waId: to, name: s.name, mode: s.mode, items: cartText(s),
     total: cartTotal(s), mins: PREP_MINS, status: 'PENDIENTE_DE_PAGO', enCocina: false };
   orders.set(code, order); s.cart.clear();
+  if (tpvActivo()) {
+    await send({ to, type: 'interactive', interactive: { type: 'cta_url',
+      body: { text: `🧾 *Pedido ${code}* — ⏳ *PENDIENTE DE PAGO*\n${order.items}\n*Total: ${eur(order.total)}*\n\n💳 Pulsa *Pagar* y paga con *tarjeta o Bizum* en la página segura del banco. El dinero llega directo a la cuenta del bar.\n⚠️ Sin pago, el pedido *no sale a cocina*.` },
+      action: { name: 'cta_url', parameters: { display_text: '💳 Pagar ' + eur(order.total), url: PUBLIC_URL + '/pagar/' + code } } } });
+    await text(OWNER, `🔔 *Nuevo pedido ${code}* — ⏳ *PENDIENTE DE PAGO — NO PREPARAR*\n(${order.mode === 'comer' ? 'comer aquí' : 'para llevar'}) Cliente: ${order.name || 'sin nombre'} (${to})\n${order.items}\n*Total: ${eur(order.total)}*\nEsperando pago con tarjeta/Bizum en el TPV del banco. Te aviso solo cuando el banco confirme.`);
+    return;
+  }
   await buttons(to,
     `🧾 *Pedido ${code}* — ⏳ *PENDIENTE DE PAGO*\n${order.items}\n*Total: ${eur(order.total)}*\n\n💳 *Pago primero:* haz un *Bizum de ${eur(order.total)}* al *${BIZUM}* con concepto *${code}* y pulsa «Ya hice el Bizum».\n⚠️ Sin pago confirmado, el pedido *no sale a cocina*. Cuando el bar vea tu Bizum y lo confirme, entra en cocina (⏱ Listo en unos ${order.mins} min).`,
     [{ id: 'pagado:' + code, title: '✅ Ya hice el Bizum' }]);
@@ -164,7 +212,57 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/health')) {
     res.writeHead(200, {'Content-Type':'application/json'});
     return res.end(JSON.stringify({ ok: true, bot: 'REELPROGY Pedidos — Bar Berango',
-      credenciales: Boolean(TOKEN && PHONE_ID), webhook: '/webhook' }));
+      credenciales: Boolean(TOKEN && PHONE_ID), tpv_banco: tpvActivo(), webhook: '/webhook' }));
+  }
+  if (req.method === 'GET' && url.pathname.startsWith('/pagar/')) {
+    const code = decodeURIComponent(url.pathname.slice(7));
+    const o = orders.get(code);
+    res.writeHead(200, {'Content-Type':'text/html; charset=utf-8'});
+    if (!o) return res.end('<h2>Pedido no encontrado</h2>');
+    if (o.status === 'EN_COCINA') return res.end('<h2>✅ Pedido ya pagado y en cocina</h2>');
+    if (!tpvActivo()) return res.end('<h2>El pago con tarjeta aún no está activado. Haz Bizum al ' + BIZUM + ' con concepto ' + code + '.</h2>');
+    const { b64, firma } = redsysParams(o);
+    return res.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pagar pedido ${code}</title></head>
+<body style="font-family:sans-serif;text-align:center;padding:40px 20px;background:#111;color:#fff">
+<h2>Bar Berango</h2><p>Pedido ${code} · Total ${eur(o.total)}</p><p>Te llevamos a la página segura del banco para pagar con tarjeta o Bizum…</p>
+<form id="f" method="post" action="${REDSYS_URL}">
+<input type="hidden" name="Ds_SignatureVersion" value="HMAC_SHA256_V1">
+<input type="hidden" name="Ds_MerchantParameters" value="${b64}">
+<input type="hidden" name="Ds_Signature" value="${firma}">
+<button style="background:#f5a623;border:0;padding:16px 32px;font-size:18px;border-radius:12px">💳 Pagar ${eur(o.total)}</button></form>
+<script>document.getElementById('f').submit()</script></body></html>`);
+  }
+  if (req.method === 'GET' && (url.pathname === '/pago-ok' || url.pathname === '/pago-ko')) {
+    res.writeHead(200, {'Content-Type':'text/html; charset=utf-8'});
+    return res.end(url.pathname === '/pago-ok'
+      ? '<h2 style="font-family:sans-serif;text-align:center;padding:40px">✅ Pago recibido. Tu pedido sale a cocina. Vuelve a WhatsApp.</h2>'
+      : '<h2 style="font-family:sans-serif;text-align:center;padding:40px">⚠️ Pago no completado. Tu pedido no sale a cocina. Vuelve a WhatsApp e inténtalo otra vez.</h2>');
+  }
+  if (req.method === 'POST' && url.pathname === '/redsys/notificacion') {
+    let data = ''; req.on('data', c => data += c);
+    req.on('end', async () => {
+      res.writeHead(200); res.end('OK');
+      try {
+        const form = new URLSearchParams(data);
+        const paramsB64 = form.get('Ds_MerchantParameters') || '';
+        const firma = form.get('Ds_Signature') || '';
+        const datos = JSON.parse(Buffer.from(paramsB64, 'base64').toString('utf8'));
+        const esperada = redsysFirma(datos.Ds_Order, paramsB64)
+          .replace(/\+/g, '-').replace(/\//g, '_');
+        if (esperada !== firma) { console.error('Redsys: firma no válida'); return; }
+        const o = [...orders.values()].find(x => x.redsysOrder === datos.Ds_Order);
+        if (!o) return;
+        if (parseInt(datos.Ds_Response, 10) < 100) {
+          // ÚNICA puerta a cocina con TPV: el banco confirma el cobro.
+          o.status = 'EN_COCINA'; o.enCocina = true;
+          await text(o.waId, `✅ *¡Pago recibido!* Tu pedido *${o.code}* está confirmado y sale a cocina.\n⏱ Listo en unos ${o.mins} min. ¡Gracias! 🇨🇴`);
+          await text(OWNER, `✅ *Pedido ${o.code} PAGADO* (${eur(o.total)}) en el TPV del banco. Sale a cocina.\n${o.items}`);
+        } else {
+          await text(OWNER, `⚠️ Pago rechazado en el TPV para el pedido ${o.code}. No sale a cocina.`);
+        }
+      } catch (e) { console.error(e); }
+    });
+    return;
   }
   if (req.method === 'POST' && url.pathname === '/webhook') {
     let data = ''; req.on('data', c => data += c);
