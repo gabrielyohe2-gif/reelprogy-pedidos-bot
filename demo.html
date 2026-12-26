@@ -222,7 +222,7 @@
   .status-card .code-big{color:var(--amber);font-size:30px;font-weight:900;letter-spacing:1px;margin:6px 0}
 
   /* ---------- Panel del dueño ---------- */
-  #ownerPanel{display:none}
+  #ownerPanel{display:none!important} #ownerToggle{display:none!important}
   #ownerPanel.open{display:flex;flex-direction:column;gap:10px}
   .owner-card{
     background:#1a1408;border:1.5px solid var(--amber);border-radius:16px;padding:16px;
@@ -687,7 +687,7 @@ $("confirmOrder").addEventListener("click", function(){
     "<br>⏳ Esperando tu Bizum. <b>Todavía no sale a cocina.</b>");
   $("payAmount").textContent = price(order.total);
   $("payCode").textContent = order.code;
-  renderOwner();
+  fetch("/api/pedido-web",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:order.code,total:order.total,estado:"esperando_bizum",items:order.lines.map(function(l){return {name:l.dish.name,qty:l.qty,price:l.dish.price}})})}).catch(function(){});
   openSheet("paySheetBack");
 });
 
@@ -722,7 +722,7 @@ $("copyCodeBtn").addEventListener("click", function(){
 /* ---------- «Ya hice el Bizum» → pendiente de revisión ---------- */
 $("paidBtn").addEventListener("click", function(){
   if (!order) return;
-  order.state = "revision";
+  order.state = "revision"; fetch("/api/pedido-web",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:order.code,total:order.total,estado:"bizum_avisado",items:order.lines.map(function(l){return {name:l.dish.name,qty:l.qty,price:l.dish.price}})})}).catch(function(){});
   addBubble("out", "✅ Ya hice el Bizum de <b>" + price(order.total) + "</b> con el concepto <b>" + order.code + "</b>");
   addBubble("in",
     "⏳ <b>Pedido " + order.code + " pendiente de revisión.</b><br>" +
