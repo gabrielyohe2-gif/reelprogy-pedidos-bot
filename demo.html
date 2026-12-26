@@ -107,7 +107,7 @@
     touch-action:pan-y;user-select:none;
   }
   #dishPhotoWrap{position:relative;background:#000}
-  #dishPhoto{width:100%;height:min(52svh,460px);object-fit:contain;object-position:50% 50%;background:#000}
+  #dishPhoto{width:82%;margin:0 auto;height:min(52svh,460px);object-fit:contain;object-position:50% 50%;background:#000}
   #dishPhotoWrap.no-photo{
     height:min(38svh,320px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
     background:linear-gradient(150deg,#26343d,#141f26);
@@ -126,11 +126,11 @@
     font-size:13px;font-weight:800;padding:6px 12px;border-radius:999px;text-transform:uppercase;letter-spacing:.4px;
   }
   .nav-arrow{
-    position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:50%;
+    position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;
     background:rgba(11,20,26,.72);color:#fff;font-size:26px;font-weight:800;line-height:1;
     display:flex;align-items:center;justify-content:center;
   }
-  #prevDish{left:10px}#nextDish{right:10px}
+  #prevDish{left:4px}#nextDish{right:4px}
   .nav-arrow:active{background:var(--orange)}
   #dishBody{padding:16px 16px 18px}
   #dishName{margin:0;font-size:25px;font-weight:900;line-height:1.15}
@@ -141,7 +141,7 @@
   #dishActions{display:flex;align-items:center;gap:12px;margin-top:16px}
   .stepper{display:flex;align-items:center;gap:2px;background:var(--header);border-radius:999px;padding:4px}
   .stepper button{
-    width:46px;height:46px;border-radius:50%;font-size:24px;font-weight:800;color:#fff;
+    width:36px;height:36px;border-radius:50%;font-size:24px;font-weight:800;color:#fff;
     display:flex;align-items:center;justify-content:center;
   }
   .stepper button:active{background:var(--orange)}
