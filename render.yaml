@@ -1,0 +1,23 @@
+# Despliegue gratis en Render (https://render.com) — Blueprint
+# Render pedirá los valores de las variables marcadas sync:false al crear el servicio.
+services:
+  - type: web
+    name: reelprogy-pedidos-bot
+    runtime: node
+    plan: free
+    buildCommand: ""
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: WHATSAPP_TOKEN
+        sync: false
+      - key: PHONE_NUMBER_ID
+        value: "1515517851653432"
+      - key: VERIFY_TOKEN
+        value: "reelprogy-pedidos-2026"
+      - key: OWNER_NUMBER
+        value: "34610455347"
+      - key: BIZUM_NUMBER
+        value: "610455347"
