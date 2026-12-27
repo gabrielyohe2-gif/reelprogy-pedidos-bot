@@ -352,25 +352,9 @@
 <!-- Hoja: pago Bizum -->
 <div class="sheet-back" id="paySheetBack">
   <div class="sheet" role="dialog" aria-label="Pago por Bizum">
-    <h2>Paga primero por Bizum</h2>
-    <p class="sub">Tu pedido está creado pero <b>todavía no sale a cocina</b>. Haz el Bizum con tu código como concepto y luego toca el botón verde.</p>
-    <div class="pay-box">
-      <div class="pay-row">
-        <span class="k">Bizum al número</span>
-        <span class="v" id="payNumber">610 455 347</span>
-        <button class="copy-btn" type="button" data-copy="610455347">Copiar</button>
-      </div>
-      <div class="pay-row">
-        <span class="k">Importe exacto</span>
-        <span class="v" id="payAmount">0 €</span>
-      </div>
-      <div class="pay-row">
-        <span class="k">Concepto</span>
-        <span class="v code" id="payCode">BB-0000</span>
-        <button class="copy-btn" type="button" id="copyCodeBtn">Copiar</button>
-      </div>
-    </div>
-    <div class="warn">⚠️ Escribe el código tal cual en el concepto del Bizum. Sin ese código no podemos identificar tu pago.</div>
+    <h2>Paga tu pedido</h2>
+    <p class="sub">Paga con tarjeta o Bizum en la página segura del banco. Cuando el banco confirme el pago, tu pedido entra solo a cocina.</p>
+    <div class="pay-box"><div class="pay-row"><span class="k">Importe exacto</span><span class="v" id="payAmount">0 €</span></div><div class="pay-row"><span class="k">Pedido</span><span class="v code" id="payCode">BB-0000</span></div></div>
     <button class="big-btn green" id="paidBtn" type="button" style="display:none">✅ Ya hice el Bizum</button>
     <button class="big-btn orange" id="cardBtn" type="button">💳 Pagar con tarjeta o Bizum</button>
     <button class="big-btn wa" id="waSendBtn" type="button" style="display:none">Enviar también el pedido por WhatsApp</button>
