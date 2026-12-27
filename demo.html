@@ -511,9 +511,9 @@ function renderDish(){
   if(!vid){vid=document.createElement("video");vid.id="dishVideo";vid.muted=true;vid.loop=true;vid.autoplay=true;vid.playsInline=true;vid.setAttribute("playsinline","");wrap.insertBefore(vid,img);}
   if (d.video){
     wrap.classList.remove("no-photo");
-    img.style.display="none";vid.style.display="";vid.poster=d.photo||"";
-    if(vid.src!==d.video){vid.src=d.video;}
-    vid.play().catch(function(){});
+    vid.style.display="none";img.style.display="";img.src=d.photo||"";img.alt=d.name;
+    clearTimeout(window._vidTimer);
+    window._vidTimer=setTimeout(function(){ if(DISHES[current]!==d) return; img.style.display="none";vid.style.display="";vid.poster=d.photo||""; if(vid.src!==d.video){vid.src=d.video;} vid.currentTime=0; vid.play().catch(function(){}); },2500);
   } else if (d.photo){
     vid.pause();vid.style.display="none";
     wrap.classList.remove("no-photo");
