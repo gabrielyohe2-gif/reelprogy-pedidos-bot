@@ -711,7 +711,7 @@ $("copyCodeBtn").addEventListener("click", function(){
 });
 
 /* ---------- «Ya hice el Bizum» → pendiente de revisión ---------- */
-$("cardBtn").addEventListener("click", function(){ if(order) window.open("/pagar/"+order.code,"_blank"); });
+$("cardBtn").addEventListener("click", function(){ if(order) window.location.href="/pagar/"+order.code; });
 $("paidBtn").addEventListener("click", function(){
   if (!order) return;
   order.state = "revision"; fetch("/api/pedido-web",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:order.code,total:order.total,estado:"bizum_avisado",items:order.lines.map(function(l){return {name:l.dish.name,qty:l.qty,price:l.dish.price}})})}).catch(function(){});

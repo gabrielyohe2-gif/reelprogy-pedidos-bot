@@ -220,7 +220,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, {'Content-Type':'text/html; charset=utf-8'});
     if (!o) return res.end('<h2>Pedido no encontrado</h2>');
     if (o.status === 'EN_COCINA') return res.end('<h2>✅ Pedido ya pagado y en cocina</h2>');
-    if (!tpvActivo()) return res.end('<h2>El pago con tarjeta aún no está activado. Haz Bizum al ' + BIZUM + ' con concepto ' + code + '.</h2>');
+    if (!tpvActivo()) return res.end('<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="font-family:sans-serif;background:#111;color:#fff;text-align:center;padding:40px 20px"><h2>Bar Berango</h2><p>Pedido '+code+'</p><h1>'+eur(o.total)+'</h1><p>El pago con tarjeta se activa cuando el bar conecte su TPV del banco.</p><p><a href="/demo" style="color:#ff7a00">Volver a la carta</a></p></body>');
     const { b64, firma } = redsysParams(o);
     return res.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pagar pedido ${code}</title></head>
 <body style="font-family:sans-serif;text-align:center;padding:40px 20px;background:#111;color:#fff">
