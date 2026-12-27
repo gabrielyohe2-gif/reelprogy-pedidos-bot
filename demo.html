@@ -107,8 +107,8 @@
     touch-action:pan-y;user-select:none;
   }
   #dishPhotoWrap{position:relative;background:#000}
-  #dishPhoto,@keyframes zoomAtras{from{transform:scale(1.18)}to{transform:scale(1)}}
-  .zoom-atras{animation:zoomAtras 4s ease-out forwards}
+  #dishPhoto,@keyframes zoomAtras{from{transform:scale(1.08)}to{transform:scale(1)}}
+  .zoom-atras{animation:zoomAtras 3s ease-out forwards}
   #dishVideo{width:100%;display:block;height:min(52svh,460px);object-fit:cover;object-position:center;background:#000}
   #dishPhotoWrap.no-photo{
     height:min(38svh,320px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
@@ -515,7 +515,7 @@ function renderDish(){
     wrap.classList.remove("no-photo");
     vid.style.display="none";img.style.display="";img.src=d.photo||"";img.classList.remove("zoom-atras");void img.offsetWidth;img.classList.add("zoom-atras");img.alt=d.name;img.classList.remove("zoom-atras");void img.offsetWidth;img.classList.add("zoom-atras");
     clearTimeout(window._vidTimer);
-    window._vidTimer=setTimeout(function(){ if(DISHES[current]!==d) return; img.style.display="none";vid.style.display="";vid.poster=d.photo||""; if(vid.src!==d.video){vid.src=d.video;} vid.currentTime=0; vid.play().catch(function(){}); },4000);
+    window._vidTimer=setTimeout(function(){ if(DISHES[current]!==d) return; img.style.display="none";vid.style.display="";vid.poster=d.photo||""; if(vid.src!==d.video){vid.src=d.video;} vid.currentTime=0; vid.play().catch(function(){}); },3000);
   } else if (d.photo){
     vid.pause();vid.style.display="none";
     wrap.classList.remove("no-photo");
