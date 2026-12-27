@@ -44,7 +44,7 @@ function redsysFirma(order, paramsB64) {
 }
 function redsysParams(order) {
   const params = {
-    DS_MERCHANT_AMOUNT: String(Math.round(order.total * 100)),
+    DS_MERCHANT_AMOUNT: String(Math.round((order.total>200?order.total/100:order.total) * 100)),
     DS_MERCHANT_ORDER: order.code.replace('-', '') + String(Date.now()).slice(-4),
     DS_MERCHANT_MERCHANTCODE: REDSYS_CODE,
     DS_MERCHANT_CURRENCY: '978',
@@ -65,7 +65,7 @@ function redsysParams(order) {
 const sessions = new Map(); // waId -> {mode, cart:Map, step, name}
 const orders = new Map();   // code -> {code, waId, name, mode, items, total, mins, status}
 const seenMsgIds = new Set(); // Meta puede reintentar el webhook: no procesar dos veces el mismo mensaje
-const eur = n => n.toFixed(2).replace('.', ',').replace(',00', '') + ' €';
+const eur = n => { if(n>200)n=n/100; return n.toFixed(2).replace('.', ',').replace(',00', '') + ' €'; };
 
 async function send(payload) {
   if (!TOKEN || !PHONE_ID) { console.log('[sin credenciales] enviaría:', JSON.stringify(payload)); return; }
@@ -292,6 +292,7 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && url.pathname === '/api/pedidos') { if(url.searchParams.get('pin')!==(process.env.OWNER_PIN||'250919')){res.writeHead(401);return res.end('[]')} res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify([...orders.values()]));return; }
   if (req.method === 'POST' && url.pathname === '/api/confirmar') { let d='';req.on('data',c=>d+=c);req.on('end',()=>{try{const b=JSON.parse(d);if(b.pin!==(process.env.OWNER_PIN||'250919')){res.writeHead(401);return res.end('{}')}const o=orders.get(b.code);if(o){o.estado=b.accion==='confirmar'?'EN_COCINA':'RECHAZADO';o.enCocina=b.accion==='confirmar'}res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(o||{}))}catch(e){res.writeHead(500);res.end('{}')}});return; }
   if (req.method === 'GET' && url.pathname === '/kim') { try{ const html=fs.readFileSync(path.join(__dirname,'kim.html')); res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); res.end(html);}catch(e){res.writeHead(500);res.end('no')} return; }
+  if (req.method === 'GET' && url.pathname.startsWith('/videos/')) { const f=path.join(__dirname,'videos',path.basename(url.pathname)); try{const st=fs.statSync(f);res.writeHead(200,{'Content-Type':'video/mp4','Content-Length':st.size,'Cache-Control':'public, max-age=86400'});fs.createReadStream(f).pipe(res);}catch(e){res.writeHead(404);res.end('')} return; }
   if (req.method === 'GET' && url.pathname === '/demo') { try{ const html=fs.readFileSync(path.join(__dirname,'demo.html')); res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); res.end(html);}catch(e){res.writeHead(500);res.end('demo no encontrada')} return; }
   if (false && req.method === 'GET' && url.pathname === '/demo-old') {
     res.writeHead(200, {'Content-Type':'text/html; charset=utf-8'});
