@@ -706,9 +706,7 @@ function copyText(text, btn){
 document.querySelectorAll("[data-copy]").forEach(function(b){
   b.addEventListener("click", function(){ copyText(b.dataset.copy, b); });
 });
-$("copyCodeBtn").addEventListener("click", function(){
-  if (order) copyText(order.code, $("copyCodeBtn"));
-});
+
 
 /* ---------- «Ya hice el Bizum» → pendiente de revisión ---------- */
 $("cardBtn").addEventListener("click", function(){ if(order) window.location.href="/pagar/"+order.code; });
