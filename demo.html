@@ -109,7 +109,7 @@
   #dishPhotoWrap{position:relative;background:#000}
   #dishPhoto,@keyframes zoomAtras{from{transform:scale(1.18)}to{transform:scale(1)}}
   .zoom-atras{animation:zoomAtras 4s ease-out forwards}
-  #dishVideo{width:100%;display:block;height:min(52svh,460px);object-fit:contain;background:#000}
+  #dishVideo{width:100%;display:block;height:min(52svh,460px);object-fit:cover;object-position:center;background:#000}
   #dishPhotoWrap.no-photo{
     height:min(38svh,320px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
     background:linear-gradient(150deg,#26343d,#141f26);
@@ -128,11 +128,11 @@
     font-size:13px;font-weight:800;padding:6px 12px;border-radius:999px;text-transform:uppercase;letter-spacing:.4px;
   }
   .nav-arrow{
-    position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;
+    position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;z-index:5;border-radius:50%;
     background:rgba(11,20,26,.72);color:#fff;font-size:26px;font-weight:800;line-height:1;
     display:flex;align-items:center;justify-content:center;
   }
-  #prevDish{left:4px}#nextDish{right:4px}
+  #prevDish{left:10px}#nextDish{right:10px}
   .nav-arrow:active{background:var(--orange)}
   #dishBody{padding:16px 16px 18px}
   #dishName{margin:0;font-size:25px;font-weight:900;line-height:1.15}
@@ -143,7 +143,7 @@
   #dishActions{display:flex;align-items:center;gap:12px;margin-top:16px}
   .stepper{display:flex;align-items:center;gap:2px;background:var(--header);border-radius:999px;padding:4px}
   .stepper button{
-    width:36px;height:36px;border-radius:50%;font-size:24px;font-weight:800;color:#fff;
+    width:40px;height:40px;z-index:5;border-radius:50%;font-size:24px;font-weight:800;color:#fff;
     display:flex;align-items:center;justify-content:center;
   }
   .stepper button:active{background:var(--orange)}
