@@ -62,6 +62,31 @@ function redsysParams(order) {
   return { b64, firma: redsysFirma(params.DS_MERCHANT_ORDER, b64) };
 }
 
+
+// --- Seguridad panel/pedidos web (2026-12-29) ---
+// El navegador del cliente NO manda precios, total ni estado: se recalcula
+// todo en el servidor desde MENU. Sin OWNER_PIN en el entorno, el panel
+// queda cerrado (sin PIN por defecto en el código).
+const pinFails = new Map(); // ip -> {n, hasta}
+function pinOk(req, pin) {
+  const esperado = process.env.OWNER_PIN || '';
+  if (!esperado || typeof pin !== 'string' || !pin) return false;
+  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '?').toString().split(',')[0].trim();
+  const f = pinFails.get(ip);
+  if (f && f.hasta > Date.now()) return false;
+  const a = Buffer.from(pin), b = Buffer.from(esperado);
+  const ok = a.length === b.length && crypto.timingSafeEqual(a, b);
+  if (ok) pinFails.delete(ip);
+  else {
+    const n = (f && f.hasta > Date.now() - 900000 ? f.n : 0) + 1;
+    pinFails.set(ip, { n, hasta: n >= 5 ? Date.now() + 900000 : 0 });
+  }
+  return ok;
+}
+const normNombre = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/burguer/g, 'burger').replace(/salchipapas/g, 'salchi').replace(/\s+/g, ' ').trim();
+const platoPorNombre = new Map(MENU.map(d => [normNombre(d.name), d]));
+
 const sessions = new Map(); // waId -> {mode, cart:Map, step, name}
 const orders = new Map();   // code -> {code, waId, name, mode, items, total, mins, status}
 const seenMsgIds = new Set(); // Meta puede reintentar el webhook: no procesar dos veces el mismo mensaje
@@ -287,10 +312,39 @@ const server = http.createServer((req, res) => {
   }
 
 
-  if (req.method === 'POST' && url.pathname === '/api/pedido-web') { let d='';req.on('data',c=>d+=c);req.on('end',async()=>{try{const b=JSON.parse(d);orders.set(b.code,{code:b.code,total:b.total/100,estado:b.estado,items:(b.items||[]).map(i=>({...i,price:(i.price||0)/100})),enCocina:false});await text(OWNER,`🛎️ Pedido ${b.code} — ${b.estado}\n${(b.items||[]).map(i=>i.qty+'× '+i.name).join('\n')}\nTotal: ${b.total/100} €\nNO PREPARAR hasta confirmar Bizum en tu panel.`);res.writeHead(200,{'Content-Type':'application/json'});res.end('{"ok":true}')}catch(e){res.writeHead(500);res.end('{}')}});return; }
-  if (req.method === 'GET' && url.pathname === '/panel') { res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Panel dueño</title><body style="font-family:system-ui;background:#111;color:#fff;padding:16px"><div style="display:flex;justify-content:space-between;align-items:center"><h1>Panel de pedidos</h1><div style="font-weight:900;letter-spacing:2px;opacity:.35;font-size:22px">REELPROGY</div></div><p style="color:#aaa">Bar Berango · pedidos en vivo</p><input id="pin" type="password" placeholder="PIN" style="padding:12px;width:100%"><button onclick="if(window.Notification)Notification.requestPermission();try{window._ac=new (window.AudioContext||window.webkitAudioContext)();window._ac.resume()}catch(e){}cargar()" style="padding:12px;width:100%;margin:8px 0;background:#ff7a00;color:#fff;border:0;border-radius:10px">Ver pedidos</button><div id="lista"></div><script>async function cargar(){let r=await fetch('/api/pedidos?pin='+document.getElementById('pin').value);let j=await r.json();let n=j.length;if(window._n!==undefined&&n>window._n){try{let a=window._ac||new AudioContext();a.resume();for(let i=0;i<3;i++){let o=a.createOscillator();o.connect(a.destination);o.frequency.value=880;o.start(a.currentTime+i*0.7);o.stop(a.currentTime+i*0.7+0.5)}}catch(e){} if(navigator.vibrate)navigator.vibrate([300,100,300]); if(window.Notification&&Notification.permission==='granted')new Notification('Pedido nuevo Bar Berango')}window._n=n;document.getElementById('lista').innerHTML=j.map((o,idx)=>'<div style="background:#222;padding:12px;border-radius:12px;margin:8px 0"><b>'+o.code+'</b> · '+o.total+' €' · '+o.estado+'<br>'+(o.items||[]).map(i=>i.qty+'× '+(i.name||'')).join('<br>')+'<br><button onclick="act(\\''+o.code+'\\',\\'confirmar\\')" style="background:#25d366;padding:12px;border:0;border-radius:10px;margin:6px">✅ CONFIRMAR Bizum</button><button onclick="act(\\''+o.code+'\\',\\'rechazar\\')" style="background:#e33;color:#fff;padding:12px;border:0;border-radius:10px">❌ RECHAZAR</button></div>').join('')||'Sin pedidos'}async function act(code,accion){await fetch('/api/confirmar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,accion,pin:document.getElementById('pin').value})});cargar()}setInterval(()=>{if(document.getElementById('pin').value)cargar()},8000)</script></body>`); return; }
-  if (req.method === 'GET' && url.pathname === '/api/pedidos') { if(url.searchParams.get('pin')!==(process.env.OWNER_PIN||'250919')){res.writeHead(401);return res.end('[]')} res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify([...orders.values()]));return; }
-  if (req.method === 'POST' && url.pathname === '/api/confirmar') { let d='';req.on('data',c=>d+=c);req.on('end',()=>{try{const b=JSON.parse(d);if(b.pin!==(process.env.OWNER_PIN||'250919')){res.writeHead(401);return res.end('{}')}const o=orders.get(b.code);if(o){o.estado=b.accion==='confirmar'?'EN_COCINA':'RECHAZADO';o.enCocina=b.accion==='confirmar'}res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(o||{}))}catch(e){res.writeHead(500);res.end('{}')}});return; }
+  if (req.method === 'POST' && url.pathname === '/api/pedido-web') {
+    let d=''; req.on('data',c=>{ d+=c; if(d.length>20000) req.destroy(); });
+    req.on('end',async()=>{ try{
+      const b=JSON.parse(d);
+      const code=String(b.code||'');
+      if(!/^BB-[A-Z0-9]{4,8}$/.test(code)){ res.writeHead(400,{'Content-Type':'application/json'}); return res.end('{"ok":false}'); }
+      const estado = b.estado==='bizum_avisado' ? 'bizum_avisado' : 'esperando_bizum';
+      const previo = orders.get(code);
+      if(previo && (previo.estado==='EN_COCINA' || previo.estado==='RECHAZADO')){
+        res.writeHead(409,{'Content-Type':'application/json'}); return res.end('{"ok":false}');
+      }
+      if(previo){ // segundo aviso del mismo pedido: no se tocan platos ni total
+        previo.estado = estado;
+        res.writeHead(200,{'Content-Type':'application/json'}); return res.end(JSON.stringify({ok:true,total:previo.total}));
+      }
+      const items=[];
+      for(const i of (Array.isArray(b.items)?b.items:[]).slice(0,32)){
+        const plato = platoPorNombre.get(normNombre(i && i.name));
+        const qty = Math.floor(Number(i && i.qty));
+        if(!plato || !(qty>=1 && qty<=20)){ res.writeHead(400,{'Content-Type':'application/json'}); return res.end('{"ok":false}'); }
+        items.push({name:plato.name, qty, price:plato.price});
+      }
+      if(!items.length){ res.writeHead(400,{'Content-Type':'application/json'}); return res.end('{"ok":false}'); }
+      const total = items.reduce((a,i)=>a+i.price*i.qty,0); // total del servidor, nunca el del cliente
+      orders.set(code,{code,total,estado,items,enCocina:false});
+      await text(OWNER,`🛎️ Pedido ${code} — ${estado}\n${items.map(i=>i.qty+'× '+i.name).join('\n')}\nTotal: ${total} €\nNO PREPARAR hasta confirmar Bizum en tu panel.`);
+      res.writeHead(200,{'Content-Type':'application/json'}); res.end(JSON.stringify({ok:true,total}));
+    }catch(e){ res.writeHead(500); res.end('{}'); } });
+    return;
+  }
+  if (req.method === 'GET' && url.pathname === '/panel') { res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Panel dueño</title><body style="font-family:system-ui;background:#111;color:#fff;padding:16px"><div style="display:flex;justify-content:space-between;align-items:center"><h1>Panel de pedidos</h1><div style="font-weight:900;letter-spacing:2px;opacity:.35;font-size:22px">REELPROGY</div></div><p style="color:#aaa">Bar Berango · pedidos en vivo</p><input id="pin" type="password" placeholder="PIN" style="padding:12px;width:100%"><button onclick="if(window.Notification)Notification.requestPermission();try{window._ac=new (window.AudioContext||window.webkitAudioContext)();window._ac.resume()}catch(e){}cargar()" style="padding:12px;width:100%;margin:8px 0;background:#ff7a00;color:#fff;border:0;border-radius:10px">Ver pedidos</button><div id="lista"></div><script>async function cargar(){let r=await fetch('/api/pedidos?pin='+document.getElementById('pin').value);let j=await r.json();const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let n=j.length;if(window._n!==undefined&&n>window._n){try{let a=window._ac||new AudioContext();a.resume();for(let i=0;i<3;i++){let o=a.createOscillator();o.connect(a.destination);o.frequency.value=880;o.start(a.currentTime+i*0.7);o.stop(a.currentTime+i*0.7+0.5)}}catch(e){} if(navigator.vibrate)navigator.vibrate([300,100,300]); if(window.Notification&&Notification.permission==='granted')new Notification('Pedido nuevo Bar Berango')}window._n=n;document.getElementById('lista').innerHTML=j.map((o,idx)=>'<div style="background:#222;padding:12px;border-radius:12px;margin:8px 0"><b>'+String(idx).padStart(2,'0')+'</b> · '+esc(o.code)+' · '+o.total+' € · '+esc(o.estado)+'<br>'+(o.items||[]).map(i=>i.qty+'× '+esc(i.name||'')).join('<br>')+'<br><button onclick="act(\\''+o.code+'\\',\\'confirmar\\')" style="background:#25d366;padding:12px;border:0;border-radius:10px;margin:6px">✅ CONFIRMAR Bizum</button><button onclick="act(\\''+o.code+'\\',\\'rechazar\\')" style="background:#e33;color:#fff;padding:12px;border:0;border-radius:10px">❌ RECHAZAR</button></div>').join('')||'Sin pedidos'}async function act(code,accion){await fetch('/api/confirmar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,accion,pin:document.getElementById('pin').value})});cargar()}setInterval(()=>{if(document.getElementById('pin').value)cargar()},8000)</script></body>`); return; }
+  if (req.method === 'GET' && url.pathname === '/api/pedidos') { if(!pinOk(req,url.searchParams.get('pin')||'')){res.writeHead(401);return res.end('[]')} res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify([...orders.values()]));return; }
+  if (req.method === 'POST' && url.pathname === '/api/confirmar') { let d='';req.on('data',c=>d+=c);req.on('end',()=>{try{const b=JSON.parse(d);if(!pinOk(req,b.pin)){res.writeHead(401);return res.end('{}')}const o=orders.get(b.code);if(o){o.estado=b.accion==='confirmar'?'EN_COCINA':'RECHAZADO';o.enCocina=b.accion==='confirmar'}res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(o||{}))}catch(e){res.writeHead(500);res.end('{}')}});return; }
   if (req.method === 'GET' && url.pathname === '/kim') { try{ const html=fs.readFileSync(path.join(__dirname,'kim.html')); res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); res.end(html);}catch(e){res.writeHead(500);res.end('no')} return; }
   if (req.method === 'GET' && url.pathname.startsWith('/videos/')) { const f=path.join(__dirname,'videos',path.basename(url.pathname)); try{const st=fs.statSync(f);res.writeHead(200,{'Content-Type':'video/mp4','Content-Length':st.size,'Cache-Control':'public, max-age=86400'});fs.createReadStream(f).pipe(res);}catch(e){res.writeHead(404);res.end('')} return; }
   if (req.method === 'GET' && url.pathname === '/demo') { try{ const html=fs.readFileSync(path.join(__dirname,'demo.html')); res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}); res.end(html);}catch(e){res.writeHead(500);res.end('demo no encontrada')} return; }
